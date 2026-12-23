@@ -9,7 +9,7 @@ services:
     mem_limit: 16g
     memswap_limit: 16g
     ports:
-      - "${PI_BIND_ADDRESS:-127.0.0.1}:8000:8000"
+      - "${PI_BIND_ADDRESS:-127.0.0.1}:${PI_HOST_PORT:-8001}:8000"
     environment:
       PI_DATA_DIR: /data
       PI_AUTH_USER: "${PI_AUTH_USER:-admin}"
