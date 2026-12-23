@@ -1,0 +1,41 @@
+services:
+  pi:
+    build: .
+    init: true
+    restart: unless-stopped
+    stop_grace_period: 5m
+    cpus: 2.0
+    cpu_shares: 128
+    mem_limit: 16g
+    memswap_limit: 16g
+    ports:
+      - "${PI_BIND_ADDRESS:-127.0.0.1}:8000:8000"
+    environment:
+      PI_DATA_DIR: /data
+      PI_AUTH_USER: "${PI_AUTH_USER:-admin}"
+      PI_AUTH_PASSWORD: "${PI_AUTH_PASSWORD:?Set PI_AUTH_PASSWORD in .env (at least 16 characters)}"
+      PI_RATE_REQUESTS: "${PI_RATE_REQUESTS:-120}"
+      PI_RATE_SCANS: "${PI_RATE_SCANS:-12}"
+      PI_RATE_CONTROLS: "${PI_RATE_CONTROLS:-12}"
+      PI_RATE_DOWNLOADS: "${PI_RATE_DOWNLOADS:-3}"
+      PI_RATE_FAILED_AUTH: "${PI_RATE_FAILED_AUTH:-10}"
+      PI_STREAM_CONCURRENCY: "${PI_STREAM_CONCURRENCY:-2}"
+      PI_DOWNLOAD_CONCURRENCY: "${PI_DOWNLOAD_CONCURRENCY:-1}"
+      PI_SHUTDOWN_TIMEOUT: "240"
+      PI_INITIAL_DIGITS: "${PI_INITIAL_DIGITS:-1000000}"
+      PI_MAX_DIGITS: "${PI_MAX_DIGITS:-100000000}"
+      PI_GROWTH_FACTOR: "${PI_GROWTH_FACTOR:-2}"
+      PI_CHECKPOINT_TERMS: "${PI_CHECKPOINT_TERMS:-50000}"
+      PI_PAUSE_SECONDS: "${PI_PAUSE_SECONDS:-5}"
+      PI_SCAN_CONCURRENCY: "${PI_SCAN_CONCURRENCY:-1}"
+      PI_HTTP_CONCURRENCY: "32"
+    volumes:
+      - pi-data:/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=5)"]
+      interval: 30s
+      timeout: 8s
+      retries: 3
+
+volumes:
+  pi-data:

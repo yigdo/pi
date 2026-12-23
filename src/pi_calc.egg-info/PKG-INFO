@@ -1,0 +1,11 @@
+Metadata-Version: 2.4
+Name: pi-calc
+Version: 0.3.0
+Summary: Incremental pi computation, digit archive and paginated search API
+Requires-Python: >=3.11
+Requires-Dist: fastapi<1,>=0.110
+Requires-Dist: uvicorn<1,>=0.27
+Provides-Extra: fast
+Requires-Dist: gmpy2<3,>=2.1; extra == "fast"
+Provides-Extra: test
+Requires-Dist: httpx<1,>=0.27; extra == "test"

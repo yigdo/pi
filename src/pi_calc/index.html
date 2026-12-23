@@ -1,0 +1,736 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Pi Explorer</title>
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        :root {
+            color-scheme: dark;
+            --bg: #101113;
+            --card: #191a1d;
+            --border: #303136;
+            --muted: #9ca3af;
+            --accent: #a5b4fc;
+        }
+
+        body {
+            margin: 0;
+            background: var(--bg);
+            color: #f4f4f5;
+            font: 15px/1.6 system-ui, sans-serif;
+        }
+
+        main {
+            max-width: 960px;
+            margin: 48px auto;
+            padding: 0 24px;
+        }
+
+        section {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 24px;
+            margin: 20px 0;
+        }
+
+        h1,
+        h2 {
+            margin-top: 0;
+        }
+
+        h2 {
+            font-size: 18px;
+        }
+
+        p {
+            color: var(--muted);
+        }
+
+        [hidden] {
+            display: none !important;
+        }
+
+        #login {
+            max-width: 400px;
+            margin: 12vh auto;
+        }
+
+        .pi {
+            font-size: 56px;
+            color: var(--accent);
+            line-height: 1;
+        }
+
+        label {
+            display: block;
+            margin: 12px 0 5px;
+            color: var(--muted);
+            font-size: 13px;
+        }
+
+        input,
+        select,
+        button {
+            font: inherit;
+            padding: 10px 14px;
+            color: inherit;
+            background: #222328;
+            border: 1px solid var(--border);
+            border-radius: 7px;
+        }
+
+        input:focus {
+            outline: 1px solid var(--accent);
+        }
+
+        #login input,
+        #login button {
+            width: 100%;
+        }
+
+        button {
+            cursor: pointer;
+        }
+
+        button:disabled {
+            opacity: .4;
+            cursor: not-allowed;
+        }
+
+        .primary {
+            background: var(--accent);
+            color: #171727;
+            font-weight: 600;
+        }
+
+        .row {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+
+        .metrics {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 20px;
+        }
+
+        .value {
+            font-size: 26px;
+            font-weight: 600;
+            font-variant-numeric: tabular-nums;
+            overflow-wrap: anywhere;
+        }
+
+        .muted {
+            color: var(--muted);
+            font-size: 13px;
+        }
+
+        .message {
+            color: var(--accent);
+            font-size: 14px;
+        }
+
+        progress {
+            width: 100%;
+            accent-color: var(--accent);
+        }
+
+        pre {
+            background: var(--bg);
+            padding: 16px;
+            border-radius: 8px;
+            white-space: pre-wrap;
+            overflow-wrap: anywhere;
+            font: 14px/1.8 monospace;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 16px 0;
+        }
+
+        th,
+        td {
+            text-align: left;
+            padding: 10px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        a {
+            color: var(--accent);
+        }
+
+        @media (max-width: 600px) {
+            main {
+                padding: 0 14px;
+            }
+
+            .metrics {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <main>
+
+        <!-- LOGIN SCREEN -->
+
+        <section id="login">
+            <div class="pi">π</div>
+            <h1>Pi Explorer</h1>
+            <p>Connect to your computation server.</p>
+
+            <form id="loginForm" method="post">
+                <label for="apiUrl">API URL</label>
+                <input id="apiUrl" type="url" value="http://127.0.0.1:8000" placeholder="https://pi.example.com"
+                    required>
+
+                <label for="username">Username</label>
+                <input id="username" value="admin" autocomplete="username" required>
+
+                <label for="password">Password</label>
+                <input id="password" type="password" autocomplete="current-password" required>
+
+                <br><br>
+
+                <button class="primary" id="loginButton">
+                    Connect
+                </button>
+            </form>
+
+            <p id="loginMessage" class="message" aria-live="polite"></p>
+        </section>
+
+        <!-- DASHBOARD -->
+
+        <div id="dashboard" hidden>
+
+            <div class="row">
+                <div style="flex: 1">
+                    <h1 style="margin-bottom: 4px">π Explorer</h1>
+                    <span class="muted" id="server"></span>
+                </div>
+                <button id="logout">Disconnect</button>
+            </div>
+
+            <section>
+                <div class="row">
+                    <h2 style="flex: 1">Computation</h2>
+                    <span id="status" class="message"></span>
+                </div>
+
+                <div class="metrics">
+                    <div>
+                        <div class="muted">Available digits</div>
+                        <div id="available" class="value">—</div>
+                    </div>
+                    <div>
+                        <div class="muted">Target digits</div>
+                        <div id="target" class="value">—</div>
+                    </div>
+                    <div>
+                        <div class="muted">Checkpointed terms</div>
+                        <div id="terms" class="value">—</div>
+                    </div>
+                </div>
+
+                <p id="phase"></p>
+                <progress id="progress" max="100"></progress>
+                <p id="percentage"></p>
+
+                <div class="row">
+                    <button id="start" class="primary">▶ Start</button>
+                    <button id="stop">■ Stop</button>
+                    <span id="controlMessage" class="message"></span>
+                </div>
+            </section>
+
+            <section>
+                <h2>Sequence search</h2>
+                <form id="searchForm" class="row">
+                    <input id="sequence" placeholder="Enter any sequence" inputmode="numeric" pattern="[0-9]+"
+                        maxlength="1024" required style="flex: 1">
+                    <button class="primary">Search</button>
+                    <button id="count" type="button">Count all</button>
+                </form>
+
+                <p id="searchMessage" class="message"></p>
+
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Match</th>
+                            <th>Position</th>
+                        </tr>
+                    </thead>
+                    <tbody id="results"></tbody>
+                </table>
+
+                <div class="row">
+                    <button id="searchPrev" disabled>← Previous</button>
+                    <button id="searchNext" disabled>Next →</button>
+                    <span id="searchPage" class="muted"></span>
+                </div>
+            </section>
+
+            <section>
+                <h2>Browse digits</h2>
+
+                <form id="digitsForm" class="row">
+                    <input id="offset" type="number" min="0" value="0" required aria-label="Digit offset">
+
+                    <select id="limit">
+                        <option value="100">100 digits</option>
+                        <option value="500">500 digits</option>
+                        <option value="1000">1,000 digits</option>
+                        <option value="10000">10,000 digits</option>
+                    </select>
+
+                    <button class="primary">Load</button>
+                </form>
+
+                <pre id="digits">No digits loaded.</pre>
+                <p id="digitMessage" class="muted"></p>
+
+                <div class="row">
+                    <button id="digitsPrev" disabled>← Previous</button>
+                    <button id="digitsNext" disabled>Next →</button>
+                </div>
+            </section>
+
+            <a id="apiDocs" target="_blank" rel="noopener">
+                API documentation
+            </a>
+        </div>
+    </main>
+
+    <script>
+        const $ = id => document.getElementById(id);
+        const fmt = n => n == null ? "—" : n.toLocaleString();
+
+        let session = null;
+        let pollTimer = null;
+        let searchState = null;
+        let digitState = null;
+
+        // Authentication and request helper
+
+        async function request(s, path, params = {}, method = "GET") {
+            const query = new URLSearchParams(params).toString();
+
+            const response = await fetch(
+                s.url + path + (query ? "?" + query : ""),
+                {
+                    method,
+                    credentials: "omit",
+                    redirect: "error",
+                    signal: s.controller.signal,
+                    headers: {
+                        "Accept": "application/json",
+                        "Authorization": s.authorization,
+                        ...(method === "POST"
+                            ? { "X-Pi-Control": "1" }
+                            : {})
+                    }
+                }
+            );
+
+            if (!response.ok) {
+                const body = await response.json().catch(() => ({}));
+
+                const error = new Error(
+                    response.status === 401
+                        ? "Invalid username or password."
+                        : response.status === 429
+                            ? "Rate limited. Try again shortly."
+                            : typeof body.detail === "string"
+                                ? body.detail
+                                : `HTTP ${response.status}`
+                );
+
+                error.status = response.status;
+                error.retryAfter =
+                    Number(response.headers.get("Retry-After")) || 5;
+
+                throw error;
+            }
+
+            return response.json();
+        }
+
+        function errorMessage(error) {
+            return error instanceof TypeError
+                ? "Connection failed. Check URL, TLS and server CORS settings."
+                : error.message;
+        }
+
+        $("loginForm").onsubmit = async event => {
+            event.preventDefault();
+
+            $("loginButton").disabled = true;
+            $("loginMessage").textContent = "Connecting...";
+
+            let candidate;
+
+            try {
+                const url = new URL($("apiUrl").value.trim());
+
+                const loopback = [
+                    "localhost", "127.0.0.1", "[::1]"
+                ].includes(url.hostname);
+
+                if (url.protocol !== "https:" &&
+                    !(url.protocol === "http:" && loopback)) {
+                    throw new Error("Use HTTPS or a local SSH tunnel.");
+                }
+
+                if (url.username || url.password || url.search || url.hash) {
+                    throw new Error("Enter a clean API base URL.");
+                }
+
+                candidate = {
+                    url: url.href.replace(/\/+$/, ""),
+                    authorization: "Basic " + btoa(
+                        $("username").value + ":" + $("password").value
+                    ),
+                    controller: new AbortController(),
+                    searchBusy: false,
+                    digitBusy: false,
+                    controlBusy: false
+                };
+
+                // Authenticate against an existing protected endpoint.
+                const progress = await request(candidate, "/v1/progress");
+
+                session = candidate;
+
+                $("password").value = "";
+                $("login").hidden = true;
+                $("dashboard").hidden = false;
+                $("server").textContent = session.url;
+                $("apiDocs").href = session.url + "/docs";
+
+                renderProgress(progress);
+                pollTimer = setTimeout(pollProgress, 5000);
+
+            } catch (error) {
+                candidate?.controller.abort();
+                $("loginMessage").textContent = errorMessage(error);
+            } finally {
+                $("loginButton").disabled = false;
+            }
+        };
+
+        function disconnect(message = "") {
+            clearTimeout(pollTimer);
+
+            session?.controller.abort();
+            session = null;
+            searchState = null;
+            digitState = null;
+
+            $("results").replaceChildren();
+            $("digits").textContent = "No digits loaded.";
+            $("searchMessage").textContent = "";
+            $("searchPage").textContent = "";
+            $("digitMessage").textContent = "";
+            $("controlMessage").textContent = "";
+
+            $("searchPrev").disabled = true;
+            $("searchNext").disabled = true;
+            $("digitsPrev").disabled = true;
+            $("digitsNext").disabled = true;
+
+            $("password").value = "";
+            $("dashboard").hidden = true;
+            $("login").hidden = false;
+            $("loginMessage").textContent = message;
+        }
+
+        $("logout").onclick = () => disconnect();
+
+        // Worker progress and controls
+
+        function renderProgress(p) {
+            $("status").textContent =
+                !p.control?.desired_running && p.status === "computing"
+                    ? "PAUSING"
+                    : p.status.toUpperCase();
+
+            $("available").textContent = fmt(p.available_digits);
+            $("target").textContent = fmt(p.target_digits);
+            $("terms").textContent = fmt(p.checkpoint_terms);
+            $("phase").textContent = (p.phase || "").replaceAll("_", " ");
+
+            if (typeof p.progress_percent === "number") {
+                $("progress").value = p.progress_percent;
+                $("percentage").textContent =
+                    p.progress_percent.toFixed(1) + "% of current phase";
+            } else {
+                $("progress").removeAttribute("value");
+                $("percentage").textContent = "";
+            }
+
+            const busy = session.controlBusy || p.control?.draining;
+
+            $("start").disabled = busy ||
+                (p.control?.desired_running &&
+                    !["failed", "interrupted"].includes(p.status));
+
+            $("stop").disabled = busy || !p.control?.desired_running;
+        }
+
+        async function pollProgress() {
+            const s = session;
+            if (!s) return;
+
+            let delay = 5000;
+
+            try {
+                const p = await request(s, "/v1/progress");
+
+                if (session === s) renderProgress(p);
+
+            } catch (error) {
+                if (session !== s) return;
+
+                if (error.status === 401) {
+                    disconnect("Session authentication failed.");
+                    return;
+                }
+
+                $("status").textContent = errorMessage(error);
+
+                if (error.status === 429) {
+                    delay = error.retryAfter * 1000;
+                }
+            }
+
+            if (session === s) {
+                pollTimer = setTimeout(pollProgress, delay);
+            }
+        }
+
+        async function control(action) {
+            const s = session;
+            if (!s || s.controlBusy) return;
+
+            s.controlBusy = true;
+            $("start").disabled = true;
+            $("stop").disabled = true;
+
+            try {
+                await request(s, "/" + action, {}, "POST");
+
+                if (session === s) {
+                    $("controlMessage").textContent =
+                        action === "stop"
+                            ? "Pause requested. Saving checkpoint..."
+                            : "Resume requested.";
+                }
+            } catch (error) {
+                if (session === s) {
+                    $("controlMessage").textContent = errorMessage(error);
+                }
+            } finally {
+                s.controlBusy = false;
+            }
+        }
+
+        $("start").onclick = () => control("start");
+        $("stop").onclick = () => control("stop");
+
+        // Cursor-paginated search
+
+        async function search(sequence, page = 0, cursors = [0],
+            generation = null) {
+            const s = session;
+            if (!s || s.searchBusy) return;
+
+            s.searchBusy = true;
+            $("searchMessage").textContent = "Searching...";
+
+            try {
+                const data = await request(s, "/v1/search", {
+                    sequence,
+                    limit: 20,
+                    cursor: cursors[page],
+                    ...(generation == null ? {} : { generation })
+                });
+
+                if (session !== s) return;
+
+                searchState = {
+                    sequence, page, cursors,
+                    generation: data.generation,
+                    next: data.pagination.next_cursor
+                };
+
+                $("results").replaceChildren();
+
+                data.data.forEach((match, index) => {
+                    const row = document.createElement("tr");
+
+                    for (const value of [
+                        page * 20 + index + 1,
+                        fmt(match.position)
+                    ]) {
+                        const cell = document.createElement("td");
+                        cell.textContent = value;
+                        row.appendChild(cell);
+                    }
+
+                    $("results").appendChild(row);
+                });
+
+                $("searchMessage").textContent =
+                    `${data.data.length} results · ` +
+                    `${data.elapsed_ms.toFixed(2)} ms · ` +
+                    `${fmt(data.generation)} digits`;
+
+                $("searchPage").textContent = `Page ${page + 1}`;
+                $("searchPrev").disabled = page === 0;
+                $("searchNext").disabled = searchState.next == null;
+
+            } catch (error) {
+                if (session === s) {
+                    $("searchMessage").textContent = errorMessage(error);
+                }
+            } finally {
+                s.searchBusy = false;
+            }
+        }
+
+        $("searchForm").onsubmit = event => {
+            event.preventDefault();
+            search($("sequence").value);
+        };
+
+        $("searchNext").onclick = () => {
+            const s = searchState;
+            if (!s || s.next == null) return;
+
+            search(
+                s.sequence,
+                s.page + 1,
+                [...s.cursors.slice(0, s.page + 1), s.next],
+                s.generation
+            );
+        };
+
+        $("searchPrev").onclick = () => {
+            const s = searchState;
+            if (s && s.page > 0) {
+                search(s.sequence, s.page - 1, s.cursors, s.generation);
+            }
+        };
+
+        $("count").onclick = async () => {
+            const s = session;
+            const sequence = $("sequence").value;
+
+            if (!s || s.searchBusy || !/^[0-9]+$/.test(sequence)) return;
+
+            s.searchBusy = true;
+            $("searchMessage").textContent = "Counting...";
+
+            try {
+                const data = await request(s, "/v1/search/count", {
+                    sequence,
+                    ...(searchState?.sequence === sequence
+                        ? { generation: searchState.generation }
+                        : {})
+                });
+
+                if (session === s) {
+                    $("searchMessage").textContent =
+                        `${fmt(data.count)} occurrences · ` +
+                        `${data.elapsed_ms.toFixed(2)} ms`;
+                }
+            } catch (error) {
+                if (session === s) {
+                    $("searchMessage").textContent = errorMessage(error);
+                }
+            } finally {
+                s.searchBusy = false;
+            }
+        };
+
+        // Offset-paginated digit browser
+
+        async function browse(offset, limit, generation = null) {
+            const s = session;
+            if (!s || s.digitBusy) return;
+
+            s.digitBusy = true;
+
+            try {
+                const data = await request(s, "/v1/digits", {
+                    offset, limit,
+                    ...(generation == null ? {} : { generation })
+                });
+
+                if (session !== s) return;
+
+                digitState = {
+                    offset, limit,
+                    generation: data.generation,
+                    next: data.pagination.next_offset
+                };
+
+                $("digits").textContent = data.data || "End of dataset.";
+                $("offset").value = offset;
+
+                $("digitMessage").textContent = data.data.length
+                    ? `${fmt(offset + 1)}–${fmt(offset + data.data.length)} ` +
+                    `of ${fmt(data.pagination.total)} digits`
+                    : "End of dataset.";
+
+                $("digitsPrev").disabled = offset === 0;
+                $("digitsNext").disabled = digitState.next == null;
+
+            } catch (error) {
+                if (session === s) {
+                    $("digitMessage").textContent = errorMessage(error);
+                }
+            } finally {
+                s.digitBusy = false;
+            }
+        }
+
+        $("digitsForm").onsubmit = event => {
+            event.preventDefault();
+            browse(Number($("offset").value), Number($("limit").value));
+        };
+
+        $("digitsNext").onclick = () => {
+            const s = digitState;
+            if (s?.next != null) {
+                browse(s.next, s.limit, s.generation);
+            }
+        };
+
+        $("digitsPrev").onclick = () => {
+            const s = digitState;
+            if (s) {
+                browse(Math.max(0, s.offset - s.limit),
+                    s.limit, s.generation);
+            }
+        };
+    </script>
+</body>
+
+</html>
