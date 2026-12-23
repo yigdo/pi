@@ -185,7 +185,7 @@ def create_app(data_dir: str | Path | None = None, *, access: AccessConfig | Non
 
     @app.get("/")
     def serve_home():
-        return FileResponse("index.html")
+        return FileResponse("/app/src/index.html")
 
     app.add_middleware(
         CORSMiddleware,
